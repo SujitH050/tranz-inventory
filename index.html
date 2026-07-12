@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>T-RANZ TYRE & AUTO — Inventory Brisbane</title>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<!-- EmailJS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+<style>
+:root {
+  --dark: #1a202c; --red: #c53030; --redlight: #fff5f5; --redborder: #fed7d7;
+  --gray: #718096; --graylight: #f7fafc; --border: #cbd5e0; --green: #276749;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Segoe UI, Arial, sans-serif; background: #edf2f7; color: #2d3748; }
+
+/* ---- SCREENS ---- */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ---- AUTH ---- */
+#authWrap {
+  min-height: 100vh; display: flex; align-items: center;
+  justify-content: center; background: linear-gradient(135deg,#1a202c 0%,#2d3748 100%);
+}
+.authBox {
+  background: #fff; padding: 40px 36px; border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.2); width: 380px;
+}
+.authLogo { text-align: center; margin-bottom: 20px; }
+.authLogo h1 { font-size: 20px; color: var(--dark); font-weight: 800; }
+.authLogo p { font-size: 12px; color: var(--gray); margin-top: 2px; }
+.authBox label { display: block; font-size: 12px; font-weight: 700; color: #4a5568; margin-bottom: 4px; margin-top: 14px; }
+.authBox input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+.authBox input:focus { outline: none; border-color: var(--red); }
+.authErr { color: var(--red); font-size: 12px; min-height: 16px; margin-top: 8px; }
+.authBox .btnPrimary { margin-top: 18px; width: 100%; }
+.authLink { text-align: center; margin-top: 12px; font-size: 12px; color: var(--gray); }
+.authLink a { color: var(--red); cursor: pointer; text-decoration: underline; }
+.otpInfo { background: #ebf8ff; border: 1px solid #bee3f8; border-radius: 6px; padding: 10px 12px; font-size: 12px; color: #2a69ac; margin-top: 12px; }
+
+/* ---- BUTTONS ---- */
+.btnPrimary { background: var(--red); color: #fff; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 13px; }
+.btnPrimary:hover { background: #9b2c2c; }
+.btnSecondary { background: #edf2f7; color: var(--dark); border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btnSecondary:hover { background: #e2e8f0; }
+.btnGhost { background: transparent; border: 1px solid var(--border); color: #4a5568; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.btnGhost:hover { background: #f7fafc; }
+
+/* ---- APP SHELL ---- */
+#app { display: none; flex-direction: column; min-height: 100vh; }
+header {
+  background: var(--dark); color: #fff; padding: 0 20px;
+  display: flex; align-items: center; gap: 16px; height: 56px; flex-shrink: 0;
+}
+header h2 { font-size: 16px; font-weight: 700; flex: 1; white-space: nowrap; }
+.headerBadge { font-size: 11px; background: var(--red); padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+.headerActions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.headerActions button { font-size: 12px; padding: 6px 12px; }
+
+/* ---- NAV TABS ---- */
+.navTabs { background: #fff; border-bottom: 1px solid var(--border); display: flex; padding: 0 20px; gap: 4px; }
+.navTab { padding: 10px 16px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--gray); background: none; border-top: none; border-left: none; border-right: none; }
+.navTab.active { border-bottom-color: var(--red); color: var(--red); font-weight: 700; }
+
+/* ---- MAIN CONTENT ---- */
+.tabContent { display: none; padding: 16px 20px; }
+.tabContent.active { display: block; }
+
+/* ---- CARDS ---- */
+.card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.cardTitle { font-size: 13px; font-weight: 700; color: var(--dark); margin-bottom: 12px; }
+
+/* ---- LOW STOCK BANNER ---- */
+.lowBanner {
+  background: var(--redlight); border: 1px solid var(--redborder);
+  border-left: 4px solid var(--red); color: #9b2c2c; padding: 10px 14px;
+  border-radius: 6px; margin-bottom: 14px; font-size: 13px; display: none;
+}
+.lowBanner b { display: block; margin-bottom: 2px; font-size: 14px; }
+
+/* ---- TOOLBAR ---- */
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.toolbar input[type=text] { flex: 1; min-width: 240px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.toolbar input:focus { outline: none; border-color: var(--red); }
+
+/* ---- TABLE ---- */
+.tableWrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; white-space: nowrap; }
+th { background: var(--dark); color: #fff; font-weight: 700; position: sticky; top: 0; }
+tbody tr:hover td { background: #f7fafc; }
+tr.lowstock td { background: var(--redlight) !important; color: #9b2c2c; }
+tr.lowstock:hover td { background: #fdeaea !important; }
+.statusBar { display: flex; justify-content: space-between; font-size: 12px; color: var(--gray); padding: 8px 2px; }
+.rowBtn { font-size: 11px; padding: 4px 8px; border: none; border-radius: 4px; cursor: pointer; margin-right: 3px; }
+.editBtn { background: #ebf8ff; color: #2b6cb0; }
+.delBtn { background: var(--redlight); color: #9b2c2c; }
+.takeBtn { background: #fef3c7; color: #92400e; }
+
+/* ---- CHART ---- */
+.chartCard { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+.chartHeader { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.chartHeader h3 { font-size: 13px; font-weight: 700; color: var(--dark); }
+#takenChart { width: 100%; height: 180px; display: block; }
+
+/* ---- MODAL ---- */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); align-items: center; justify-content: center; z-index: 100; }
+.overlay.open { display: flex; }
+.modal { background: #fff; border-radius: 10px; padding: 24px; max-height: 92vh; overflow-y: auto; position: relative; }
+.modal h3 { font-size: 16px; font-weight: 700; color: var(--dark); margin-bottom: 16px; }
+.modalClose { position: absolute; top: 14px; right: 16px; background: none; border: none; font-size: 20px; cursor: pointer; color: var(--gray); line-height: 1; }
+.formGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; font-weight: 700; color: #4a5568; }
+.field input, .field select, .field textarea {
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
+  font-family: inherit;
+}
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--red); }
+.field textarea { min-height: 54px; resize: vertical; }
+.span2 { grid-column: 1 / 3; }
+.hintTxt { font-size: 11px; color: var(--red); font-style: italic; margin-top: 2px; }
+.modalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+#imgPreview { width: 80px; height: 80px; border: 1px solid var(--border); border-radius: 6px; object-fit: cover; background: var(--graylight); margin-bottom: 6px; display: block; }
+
+/* ---- USERS TAB ---- */
+.userGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 14px; }
+.userCard { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+.userCard h4 { font-size: 14px; font-weight: 700; }
+.userCard p { font-size: 12px; color: var(--gray); margin-top: 3px; }
+.roleBadge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; margin-top: 6px; font-weight: 700; }
+.roleAdmin { background: #fed7d7; color: #9b2c2c; }
+.roleViewer { background: #ebf8ff; color: #2b6cb0; }
+
+/* ---- TOAST ---- */
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--dark); color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 13px; display: none; z-index: 999; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+
+/* ---- AUTOCOMPLETE ---- */
+.acWrap { position: relative; }
+.acList { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid var(--border); border-top: none; border-radius: 0 0 6px 6px; max-height: 180px; overflow-y: auto; z-index: 50; display: none; }
+.acItem { padding: 8px 10px; font-size: 13px; cursor: pointer; }
+.acItem:hover { background: var(--graylight); }
+
+/* ---- SETTINGS ---- */
+.settingRow { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.settingRow:last-child { border-bottom: none; }
+.settingLabel { font-size: 13px; font-weight: 600; }
+.settingDesc { font-size: 12px; color: var(--gray); margin-top: 2px; }
+.emailPill { background: #ebf8ff; color: #2b6cb0; font-size: 12px; padding: 3px 10px; border-radius: 20px; margin-right: 4px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN SCREEN ===================== -->
+<div id="loginScreen" style="display:flex;">
+  <div id="authWrap">
+    <div class="authBox">
+      <div class="authLogo">
+        <h1>T-RANZ TYRE & AUTO</h1>
+        <p>Inventory Management System</p>
+      </div>
+
+      <!-- Login Panel -->
+      <div id="panelLogin">
+        <label>Username</label>
+        <input type="text" id="loginUser" autocomplete="username" placeholder="Enter username">
+        <label>Password</label>
+        <input type="password" id="loginPass" autocomplete="current-password" placeholder="Enter password">
+        <div class="authErr" id="loginErr"></div>
+        <button class="btnPrimary" onclick="attemptLogin()">Log In</button>
+        <div class="authLink"><a onclick="showPanel('panelForgot')">Forgot password?</a></div>
+      </div>
+
+      <!-- Forgot Password: request OTP -->
+      <div id="panelForgot" style="display:none;">
+        <p style="font-size:13px;color:#4a5568;margin-bottom:12px;">An OTP will be sent to the admin email to verify your identity.</p>
+        <label>Your Username</label>
+        <input type="text" id="resetUsername" placeholder="Enter your username">
+        <div class="authErr" id="forgotErr"></div>
+        <button class="btnPrimary" onclick="requestOtp()" style="margin-top:14px;width:100%;">Send OTP</button>
+        <div class="authLink"><a onclick="showPanel('panelLogin')">Back to Login</a></div>
+      </div>
+
+      <!-- OTP Verify + New Password -->
+      <div id="panelOtp" style="display:none;">
+        <div class="otpInfo">OTP sent to the admin email. Check your inbox and enter the code below.</div>
+        <label>OTP Code</label>
+        <input type="text" id="otpInput" placeholder="6-digit code" maxlength="6">
+        <label>New Password</label>
+        <input type="password" id="newPass" placeholder="New password">
+        <label>Confirm New Password</label>
+        <input type="password" id="newPassConfirm" placeholder="Confirm password">
+        <div class="authErr" id="otpErr"></div>
+        <button class="btnPrimary" onclick="verifyOtpAndReset()" style="margin-top:14px;width:100%;">Reset Password</button>
+        <div class="authLink"><a onclick="showPanel('panelLogin')">Back to Login</a></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div id="app">
+  <header>
+    <h2>T-RANZ TYRE &amp; AUTO</h2>
+    <span class="headerBadge" id="roleLabel">Admin</span>
+    <div class="headerActions">
+      <span style="font-size:12px;opacity:.7;" id="welcomeLabel"></span>
+      <button class="btnGhost" onclick="openChangePass()" style="color:#fff;border-color:rgba(255,255,255,.3);">Change Password</button>
+      <button class="btnGhost" onclick="logout()" style="color:#fff;border-color:rgba(255,255,255,.3);">Logout</button>
+    </div>
+  </header>
+
+  <!-- NAV TABS -->
+  <div class="navTabs">
+    <button class="navTab active" onclick="switchTab('tabDashboard', this)">Dashboard</button>
+    <button class="navTab" onclick="switchTab('tabLog', this)">Stock Log</button>
+    <button class="navTab admin-only" onclick="switchTab('tabUsers', this)">Users</button>
+    <button class="navTab admin-only" onclick="switchTab('tabSettings', this)">Settings</button>
+  </div>
+
+  <!-- TAB: DASHBOARD -->
+  <div id="tabDashboard" class="tabContent active">
+    <div id="lowStockBanner" class="lowBanner"></div>
+
+    <div class="chartCard">
+      <div class="chartHeader">
+        <h3>Stock Taken — Last 7 Days</h3>
+      </div>
+      <canvas id="takenChart"></canvas>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="searchBox" placeholder="Search by Brand, SKU, Item Name, or Compatibility..." oninput="renderTable()">
+      <button class="btnPrimary admin-only" onclick="openAddModal()">+ Add Item</button>
+      <button class="btnSecondary" onclick="exportCSV()">Export CSV</button>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th><th>Item Name</th><th>Brand</th><th>Category</th>
+              <th>Compatibility</th><th>Qty</th><th>Min Alert</th>
+              <th>Rack</th><th>Price (AUD)</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="statusBar" id="statusBar"></div>
+    </div>
+  </div>
+
+  <!-- TAB: STOCK LOG -->
+  <div id="tabLog" class="tabContent">
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-weight:700;font-size:13px;">Stock Taken — Full Log</span>
+        <button class="btnSecondary" onclick="exportLogCSV()" style="font-size:12px;padding:6px 12px;">Export Log CSV</button>
+      </div>
+      <div class="tableWrap">
+        <table>
+          <thead><tr><th>Date & Time</th><th>Item Name</th><th>SKU</th><th>Qty Taken</th><th>Taken By</th><th>Note</th></tr></thead>
+          <tbody id="logTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: USERS (Admin only) -->
+  <div id="tabUsers" class="tabContent">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:14px;">
+      <button class="btnPrimary" onclick="openAddUser()">+ Add User</button>
+    </div>
+    <div class="userGrid" id="userGrid"></div>
+  </div>
+
+  <!-- TAB: SETTINGS (Admin only) -->
+  <div id="tabSettings" class="tabContent">
+    <div class="card">
+      <div class="cardTitle">Monthly Stock Summary Report</div>
+      <p style="font-size:13px;color:#4a5568;margin-bottom:14px;">
+        Sends a complete monthly stock summary including:
+        • All inventory items with current stock
+        • Items taken during the month with details
+        • Total stock summary
+      </p>
+      <button class="btnPrimary" onclick="sendMonthlyReport(true)">📧 Send Monthly Report Now</button>
+    </div>
+    <div class="card">
+      <div class="cardTitle">Change Password</div>
+      <button class="btnSecondary" onclick="openChangePass()">Change My Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================== MODALS =================== -->
+
+<!-- Add/Edit Item -->
+<div class="overlay" id="editorOverlay">
+  <div class="modal" style="width:660px;">
+    <button class="modalClose" onclick="closeModal('editorOverlay')">×</button>
+    <h3 id="editorTitle">Add Inventory Item</h3>
+    <div class="formGrid">
+      <div class="field">
+        <label>SKU / Barcode *</label>
+        <input id="f_sku" placeholder="e.g. BRG-225-40-R18">
+      </div>
+      <div class="field">
+        <label>Item Name *</label>
+        <div class="acWrap">
+          <input id="f_name" placeholder="e.g. Bridgestone Potenza" autocomplete="off"
+            oninput="acSearch(this.value)" onblur="setTimeout(()=>hideAc(),150)">
+          <div class="acList" id="acList"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Brand *</label>
+        <input id="f_brand" placeholder="e.g. Bridgestone">
+      </div>
+      <div class="field">
+        <label>Category *</label>
+        <select id="f_category" onchange="applyCategoryMask()">
+          <option>Tyres &amp; Wheels</option>
+          <option>Braking System</option>
+          <option>Engine &amp; Filtration</option>
+          <option>Electrical &amp; Battery</option>
+          <option>Suspension &amp; Steering</option>
+          <option>General Spares</option>
+        </select>
+      </div>
+      <div class="field span2">
+        <label id="f_modelLabel">Vehicle / Model Compatibility *</label>
+        <textarea id="f_model" rows="2" placeholder=""></textarea>
+        <div class="hintTxt" id="f_hint"></div>
+      </div>
+      <div class="field">
+        <label>Manufacture Year *</label>
+        <input type="number" id="f_year" min="1990" max="2100">
+      </div>
+      <div class="field">
+        <label>Quantity in Stock *</label>
+        <input type="number" id="f_qty" min="0">
+      </div>
+      <div class="field">
+        <label>Min Stock Alert *</label>
+        <input type="number" id="f_minalert" min="0" value="5">
+      </div>
+      <div class="field">
+        <label>Rack / Shelf Location *</label>
+        <input id="f_rack" placeholder="e.g. A-12">
+      </div>
+      <div class="field">
+        <label>Price (AUD) *</label>
+        <input type="number" id="f_price" min="0" step="0.01">
+      </div>
+      <div class="field">
+        <label>Product Image</label>
+        <img id="imgPreview" src="" alt="">
+        <input type="file" id="f_image" accept="image/*" onchange="handleImageSelect(event)">
+      </div>
+    </div>
+    <div class="modalActions">
+      <button class="btnSecondary" onclick="closeModal('editorOverlay')">Cancel</button>
+      <button class="btnPrimary" onclick="saveItem()">Save Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- Take Stock -->
+<div class="overlay" id="takeStockOverlay">
+  <div class="modal" style="width:380px;">
+    <button class="modalClose" onclick="closeModal('takeStockOverlay')">×</button>
+    <h3>Take Stock</h3>
+    <p id="takeStockLabel" style="font-size:13px;color:#4a5568;margin-bottom:14px;"></p>
+    <div class="field">
+      <label>Quantity to Remove *</label>
+      <input type="number" id="takeQty" min="1" value="1">
+    </div>
+    <div class="field" style="margin-top:12px;">
+      <label>Note (optional)</label>
+      <input type="text" id="takeNote" placeholder="e.g. Sold to customer, Job #123">
+    </div>
+    <div class="modalActions">
+      <button class="btnSecondary" onclick="closeModal('takeStockOverlay')">Cancel</button>
+      <button class="btnPrimary" onclick="confirmTakeStock()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add User -->
+<div class="overlay" id="addUserOverlay">
+  <div class="modal" style="width:380px;">
+    <button class="modalClose" onclick="closeModal('addUserOverlay')">×</button>
+    <h3 id="addUserTitle">Add New User</h3>
+    <div class="field">
+      <label>Username *</label>
+      <input type="text" id="nu_username" placeholder="e.g. john">
+    </div>
+    <div class="field" style="margin-top:12px;">
+      <label>Password *</label>
+      <input type="password" id="nu_password" placeholder="Set a password">
+    </div>
+    <div class="field" style="margin-top:12px;">
+      <label>Role *</label>
+      <select id="nu_role">
+        <option value="Viewer">Viewer (View Only)</option>
+        <option value="Admin">Admin (Full Access)</option>
+      </select>
+    </div>
+    <div class="authErr" id="addUserErr"></div>
+    <div class="modalActions">
+      <button class="btnSecondary" onclick="closeModal('addUserOverlay')">Cancel</button>
+      <button class="btnPrimary" onclick="saveUser()">Save User</button>
+    </div>
+  </div>
+</div>
+
+<!-- Change Password -->
+<div class="overlay" id="changePassOverlay">
+  <div class="modal" style="width:380px;">
+    <button class="modalClose" onclick="closeModal('changePassOverlay')">×</button>
+    <h3>Change Password</h3>
+    <div class="field">
+      <label>Current Password *</label>
+      <input type="password" id="cp_current">
+    </div>
+    <div class="field" style="margin-top:12px;">
+      <label>New Password *</label>
+      <input type="password" id="cp_new">
+    </div>
+    <div class="field" style="margin-top:12px;">
+      <label>Confirm New Password *</label>
+      <input type="password" id="cp_confirm">
+    </div>
+    <div class="authErr" id="cpErr"></div>
+    <div class="modalActions">
+      <button class="btnSecondary" onclick="closeModal('changePassOverlay')">Cancel</button>
+      <button class="btnPrimary" onclick="confirmChangePass()">Update Password</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ===================== SCRIPT ===================== -->
+<script>
+/* ================================================================
+   🔥 FIREBASE CONFIGURATION
+   ================================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyDFYpJdLTbjYs7onD1_Ub4u9gxxZz6lE2E",
+  authDomain: "tranz-inventory-stock.firebaseapp.com",
+  projectId: "tranz-inventory-stock",
+  storageBucket: "tranz-inventory-stock.firebasestorage.app",
+  messagingSenderId: "430209632754",
+  appId: "1:430209632754:web:ad1a9b7c98dbd04d63436b",
+  measurementId: "G-JT9LQSE13Y"
+};
+
+/* ================================================================
+   📧 EMAILJS CONFIGURATION
+   ================================================================ */
+const EMAILJS_CONFIG = {
+  publicKey: "q_Lr6SIjMDbQSaphF",
+  serviceId: "service_oi9qtah",
+  otpTemplateId: "template_cwz56lb",
+  reportTemplateId: "template_8niu7c3"  // Same template but with different content
+};
+
+/* ================================================================
+   📧 REPORT EMAIL RECIPIENTS
+   ================================================================ */
+const REPORT_EMAILS = [
+  "sujith959@gmail.com",
+  "sujith.ranjan5@gmail.com",
+  "sajeefroy01@gmail.com"
+];
+
+const ADMIN_RESET_EMAIL = "sujith959@gmail.com";
+const LOW_STOCK_THRESHOLD = 5;
+
+/* ================================================================
+   🚀 INITIALIZE FIREBASE & EMAILJS
+   ================================================================ */
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+emailjs.init(EMAILJS_CONFIG.publicKey);
+console.log("✅ EmailJS initialized");
+
+/* ================================================================
+   📦 STATE VARIABLES
+   ================================================================ */
+let currentUser = null;
+let allItems = [];
+let allUsers = [];
+let allTxns = [];
+let editingItemId = null;
+let editingUserId = null;
+let takeStockItemId = null;
+let pendingImageData = null;
+let otpResetUsername = null;
+let generatedOtp = null;
+let otpExpiry = null;
+
+/* ================================================================
+   🎯 CATEGORY CONTEXT MASKS
+   ================================================================ */
+const CAT_CTX = {
+  "Tyres & Wheels": { label: "Width / Profile / Rim Spec, Load Index, DOT Code *", ph: "e.g. 225/40/R18 92Y, DOT 2025", hint: "Format: Width/Profile/Rim, Load & Speed Index, DOT week-year." },
+  "Braking System": { label: "OEM Part Ref, Caliper/Pad Position, Friction Material *", ph: "e.g. Front Ceramic Pads, Hilux 2018-2023", hint: "Include OEM reference, pad/caliper position, and friction material." },
+  "Engine & Filtration": { label: "Viscosity Rating, Filter Thread Pitch, Fluid Capacity *", ph: "e.g. 5W-30 SN, Filter Z456, 4.5L", hint: "Include viscosity rating, thread pitch, and capacity." },
+  "Electrical & Battery": { label: "Voltage (V), CCA, Layout Form *", ph: "e.g. 12V, 600 CCA, NS70X layout", hint: "Include voltage, CCA rating, and battery form code." },
+  "Suspension & Steering": { label: "Axle Orientation, Damping Config *", ph: "e.g. Front Left, Heavy Duty damping", hint: "Specify Left/Right/Front/Rear and damping type." },
+  "General Spares": { label: "Vehicle / Model Compatibility *", ph: "e.g. Toyota Hilux 2018-2023", hint: "Describe compatible vehicle models." }
+};
+
+/* ================================================================
+   🛠️ HELPER FUNCTIONS
+   ================================================================ */
+function esc(str) {
+  const d = document.createElement("div");
+  d.textContent = str ?? "";
+  return d.innerHTML;
+}
+
+function showToast(msg, duration = 3000) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  setTimeout(() => t.style.display = "none", duration);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+
+function showPanel(id) {
+  ["panelLogin","panelForgot","panelOtp"].forEach(p => document.getElementById(p).style.display = "none");
+  document.getElementById(id).style.display = "block";
+}
+
+async function hashPassword(plain, salt) {
+  const enc = new TextEncoder().encode(plain + salt);
+  const buf = await crypto.subtle.digest("SHA-256", enc);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,"0")).join("");
+}
+
+function makeSalt() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16))).join("-");
+}
+
+function makeOtp() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+/* ================================================================
+   🔐 AUTHENTICATION
+   ================================================================ */
+async function attemptLogin() {
+  const username = document.getElementById("loginUser").value.trim();
+  const password = document.getElementById("loginPass").value;
+  const errEl = document.getElementById("loginErr");
+  errEl.textContent = "";
+
+  if (!username || !password) { errEl.textContent = "Please enter username and password."; return; }
+
+  try {
+    const snap = await db.collection("users").doc(username).get();
+    if (!snap.exists) { errEl.textContent = "Invalid username or password."; return; }
+
+    const user = snap.data();
+    const hash = await hashPassword(password, user.salt);
+    if (hash !== user.passwordHash) { errEl.textContent = "Invalid username or password."; return; }
+
+    await db.collection("users").doc(username).update({ lastLogin: new Date().toISOString() });
+
+    currentUser = { username, role: user.role };
+    sessionStorage.setItem("tranz_session", JSON.stringify(currentUser));
+    launchApp();
+  } catch (e) {
+    errEl.textContent = "Connection error: " + e.message;
+  }
+}
+
+async function launchApp() {
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("app").style.display = "flex";
+  document.getElementById("welcomeLabel").textContent = "Hi, " + currentUser.username;
+  document.getElementById("roleLabel").textContent = currentUser.role;
+
+  document.querySelectorAll(".admin-only").forEach(el => {
+    el.style.display = currentUser.role === "Admin" ? "" : "none";
+  });
+
+  await loadAllData();
+  renderTable();
+  renderLog();
+  await renderChart();
+  renderLowStockBanner();
+  if (currentUser.role === "Admin") {
+    renderUsers();
+    renderSettingsEmails();
+    checkMonthlyReport();
+  }
+}
+
+function logout() {
+  currentUser = null;
+  sessionStorage.removeItem("tranz_session");
+  document.getElementById("app").style.display = "none";
+  document.getElementById("loginScreen").style.display = "flex";
+  document.getElementById("loginPass").value = "";
+  showPanel("panelLogin");
+}
+
+/* ================================================================
+   SEED ADMIN
+   ================================================================ */
+async function seedAdminIfMissing() {
+  const snap = await db.collection("users").limit(1).get();
+  if (!snap.empty) return;
+  const salt = makeSalt();
+  const hash = await hashPassword("admin123", salt);
+  await db.collection("users").doc("admin").set({
+    username: "admin", passwordHash: hash, salt, role: "Admin",
+    createdAt: new Date().toISOString(), lastLogin: null
+  });
+  console.log("Default admin created: admin / admin123");
+}
+
+/* ================================================================
+   🔑 FORGOT PASSWORD / OTP
+   ================================================================ */
+async function requestOtp() {
+  const username = document.getElementById("resetUsername").value.trim();
+  const errEl = document.getElementById("forgotErr");
+  errEl.textContent = "";
+
+  if (!username) { 
+    errEl.textContent = "Please enter your username."; 
+    return; 
+  }
+
+  try {
+    const snap = await db.collection("users").doc(username).get();
+    if (!snap.exists) { 
+      errEl.textContent = "Username not found."; 
+      return; 
+    }
+
+    generatedOtp = makeOtp();
+    otpExpiry = Date.now() + 10 * 60 * 1000;
+    otpResetUsername = username;
+
+    const templateParams = {
+      to_email: ADMIN_RESET_EMAIL,
+      to_name: "T-RANZ Admin",
+      otp_code: generatedOtp,
+      username: username
+    };
+
+    const response = await emailjs.send(
+      EMAILJS_CONFIG.serviceId,
+      EMAILJS_CONFIG.otpTemplateId,
+      templateParams
+    );
+
+    console.log("✅ OTP Email sent:", response);
+    showToast("✅ OTP sent to admin email!");
+    showPanel("panelOtp");
+
+  } catch (error) {
+    console.error("❌ OTP Email failed:", error);
+    const useOtp = confirm(
+      `⚠️ Email could not be sent!\n\n` +
+      `Your OTP is: ${generatedOtp}\n\n` +
+      `Click "OK" to use this OTP.`
+    );
+    if (useOtp) showPanel("panelOtp");
+    errEl.textContent = "Email failed, but OTP is shown above.";
+  }
+}
+
+async function verifyOtpAndReset() {
+  const otp = document.getElementById("otpInput").value.trim();
+  const newPass = document.getElementById("newPass").value;
+  const confirm = document.getElementById("newPassConfirm").value;
+  const errEl = document.getElementById("otpErr");
+  errEl.textContent = "";
+
+  if (!otp || !newPass || !confirm) { errEl.textContent = "Please fill in all fields."; return; }
+  if (Date.now() > otpExpiry) { errEl.textContent = "OTP expired."; return; }
+  if (otp !== generatedOtp) { errEl.textContent = "Incorrect OTP."; return; }
+  if (newPass !== confirm) { errEl.textContent = "Passwords do not match."; return; }
+  if (newPass.length < 4) { errEl.textContent = "Minimum 4 characters."; return; }
+
+  const salt = makeSalt();
+  const hash = await hashPassword(newPass, salt);
+  await db.collection("users").doc(otpResetUsername).update({ passwordHash: hash, salt });
+
+  generatedOtp = null; otpExpiry = null; otpResetUsername = null;
+  showToast("✅ Password reset successfully.");
+  showPanel("panelLogin");
+}
+
+/* ================================================================
+   📊 MONTHLY STOCK SUMMARY REPORT - NEW!
+   ================================================================ */
+async function sendMonthlyReport(manual = false) {
+  const monthLabel = new Date().toLocaleString("default", { month: "long", year: "numeric" });
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  // Get this month's transactions
+  const monthTxns = allTxns.filter(t => {
+    if (!t.date) return false;
+    const tDate = new Date(t.date);
+    return tDate >= monthStart;
+  });
+
+  // Calculate total items taken this month
+  let totalTaken = 0;
+  let totalValue = 0;
+  const itemSummary = {};
+
+  monthTxns.forEach(t => {
+    totalTaken += t.qtyTaken || 0;
+    const item = allItems.find(i => i.id === t.itemId);
+    const price = item ? item.price : 0;
+    totalValue += (t.qtyTaken || 0) * price;
+    
+    if (!itemSummary[t.itemName]) {
+      itemSummary[t.itemName] = { sku: t.sku, qty: 0, total: 0 };
+    }
+    itemSummary[t.itemName].qty += t.qtyTaken || 0;
+    itemSummary[t.itemName].total += (t.qtyTaken || 0) * price;
+  });
+
+  // Current inventory summary
+  let totalStock = 0;
+  let totalStockValue = 0;
+  allItems.forEach(i => {
+    totalStock += i.qty || 0;
+    totalStockValue += (i.qty || 0) * (i.price || 0);
+  });
+
+  // Build report
+  let report = `
+╔═══════════════════════════════════════════════════════════════╗
+║                                                               ║
+║        📊 T-RANZ MONTHLY STOCK SUMMARY REPORT                ║
+║                                                               ║
+║                    ${monthLabel}                              ║
+║                                                               ║
+╚═══════════════════════════════════════════════════════════════╝
+
+📦 CURRENT INVENTORY SUMMARY
+════════════════════════════════════════════════════════════════
+• Total Items in Stock  : ${allItems.length}
+• Total Units Available : ${totalStock}
+• Total Stock Value     : $${totalStockValue.toFixed(2)}
+• Low Stock Items       : ${allItems.filter(i => i.qty <= Math.max(i.minAlert ?? 5, LOW_STOCK_THRESHOLD)).length}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📤 ITEMS TAKEN THIS MONTH
+════════════════════════════════════════════════════════════════
+• Total Items Taken    : ${monthTxns.length}
+• Total Units Taken    : ${totalTaken}
+• Total Value Taken    : $${totalValue.toFixed(2)}
+
+${monthTxns.length > 0 ? '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' : ''}
+
+${Object.keys(itemSummary).map(name => 
+  `• ${name}
+    SKU: ${itemSummary[name].sku}
+    Qty Taken: ${itemSummary[name].qty}
+    Value: $${itemSummary[name].total.toFixed(2)}`
+).join('\n\n')}
+
+${monthTxns.length === 0 ? '   No items were taken this month.' : ''}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📋 FULL INVENTORY LIST
+════════════════════════════════════════════════════════════════
+`;
+
+  // Add full inventory list
+  allItems.forEach(i => {
+    const status = i.qty <= Math.max(i.minAlert ?? 5, LOW_STOCK_THRESHOLD) ? '⚠️ LOW' : '✅ OK';
+    report += `\n• ${i.name}
+  SKU: ${i.sku}
+  Brand: ${i.brand}
+  Category: ${i.category}
+  Current Qty: ${i.qty} ${status}
+  Min Alert: ${i.minAlert ?? 5}
+  Price: $${Number(i.price).toFixed(2)}
+  Location: ${i.rack || 'N/A'}`;
+  });
+
+  report += `
+
+════════════════════════════════════════════════════════════════
+Generated on: ${new Date().toLocaleString()}
+© T-RANZ Tyre & Auto - Stock Management System
+════════════════════════════════════════════════════════════════`;
+
+  console.log("📊 Report generated, sending to:", REPORT_EMAILS);
+
+  const sends = REPORT_EMAILS
+    .filter(e => e && e.includes("@"))
+    .map(email => {
+      return emailjs.send(
+        EMAILJS_CONFIG.serviceId,
+        EMAILJS_CONFIG.reportTemplateId,
+        {
+          to_email: email,
+          to_name: email,
+          month: monthLabel,
+          report_content: report,
+          total_items: allItems.length,
+          total_stock: totalStock,
+          total_taken: totalTaken,
+          total_value: totalValue,
+          low_stock_count: allItems.filter(i => i.qty <= Math.max(i.minAlert ?? 5, LOW_STOCK_THRESHOLD)).length,
+          generated_date: new Date().toLocaleString()
+        }
+      );
+    });
+
+  try {
+    const results = await Promise.all(sends);
+    console.log("✅ Report emails sent:", results);
+    
+    // Track last sent
+    const monthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2,"0")}`;
+    await db.collection("settings").doc("reports").set({ 
+      lastSentMonth: monthKey, 
+      lastSentAt: new Date().toISOString() 
+    });
+    
+    showToast(`✅ Monthly report sent to ${sends.length} recipient(s)!`);
+  } catch (error) {
+    console.error("❌ Report email failed:", error);
+    showToast("❌ Report send failed: " + (error.text || error.message));
+  }
+}
+
+async function checkMonthlyReport() {
+  const today = new Date();
+  if (today.getDate() < 28) return;
+
+  const monthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2,"0")}`;
+  const snap = await db.collection("settings").doc("reports").get();
+  const lastSent = snap.exists ? snap.data().lastSentMonth : null;
+
+  if (lastSent === monthKey) return;
+  await sendMonthlyReport(false);
+}
+
+/* ================================================================
+   CHANGE PASSWORD
+   ================================================================ */
+function openChangePass() { 
+  openModal("changePassOverlay"); 
+  document.getElementById("cpErr").textContent = ""; 
+}
+
+async function confirmChangePass() {
+  const current = document.getElementById("cp_current").value;
+  const newPass = document.getElementById("cp_new").value;
+  const confirm = document.getElementById("cp_confirm").value;
+  const errEl = document.getElementById("cpErr");
+  errEl.textContent = "";
+
+  if (!current || !newPass || !confirm) { errEl.textContent = "Please fill in all fields."; return; }
+  if (newPass !== confirm) { errEl.textContent = "New passwords do not match."; return; }
+  if (newPass.length < 4) { errEl.textContent = "Minimum 4 characters."; return; }
+
+  const snap = await db.collection("users").doc(currentUser.username).get();
+  const user = snap.data();
+  const hash = await hashPassword(current, user.salt);
+  
+  if (hash !== user.passwordHash) { errEl.textContent = "Current password is incorrect."; return; }
+
+  const salt = makeSalt();
+  const newHash = await hashPassword(newPass, salt);
+  await db.collection("users").doc(currentUser.username).update({ passwordHash: newHash, salt });
+
+  closeModal("changePassOverlay");
+  showToast("✅ Password updated successfully.");
+}
+
+/* ================================================================
+   DATA LOADING
+   ================================================================ */
+async function loadAllData() {
+  const [itemSnap, txnSnap, userSnap] = await Promise.all([
+    db.collection("inventory").orderBy("name").get(),
+    db.collection("transactions").orderBy("date","desc").get(),
+    db.collection("users").get()
+  ]);
+  allItems = itemSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  allTxns = txnSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  allUsers = userSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+/* ================================================================
+   INVENTORY TABLE
+   ================================================================ */
+function renderTable() {
+  const term = (document.getElementById("searchBox").value || "").trim().toLowerCase();
+  let items = allItems;
+
+  if (term) {
+    items = items.filter(i =>
+      (i.sku || "").toLowerCase().includes(term) ||
+      (i.name || "").toLowerCase().includes(term) ||
+      (i.brand || "").toLowerCase().includes(term) ||
+      (i.model || "").toLowerCase().includes(term)
+    );
+  }
+
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+  let lowCount = 0;
+
+  items.forEach(item => {
+    const isLow = item.qty <= Math.max(item.minAlert ?? 5, LOW_STOCK_THRESHOLD);
+    if (isLow) lowCount++;
+
+    const isAdmin = currentUser.role === "Admin";
+    const actionBtns = isAdmin
+      ? `<button class="rowBtn takeBtn" onclick="openTakeStock('${item.id}')">Take Stock</button>
+         <button class="rowBtn editBtn" onclick="openEditModal('${item.id}')">Edit</button>
+         <button class="rowBtn delBtn" onclick="deleteItem('${item.id}')">Delete</button>`
+      : `<button class="rowBtn takeBtn" onclick="openTakeStock('${item.id}')">Take Stock</button>`;
+
+    const tr = document.createElement("tr");
+    if (isLow) tr.className = "lowstock";
+    tr.innerHTML = `
+      <td>${esc(item.sku)}</td>
+      <td>${esc(item.name)}</td>
+      <td>${esc(item.brand)}</td>
+      <td>${esc(item.category)}</td>
+      <td>${esc(item.model)}</td>
+      <td><strong>${item.qty}</strong></td>
+      <td>${item.minAlert ?? 5}</td>
+      <td>${esc(item.rack)}</td>
+      <td>$${Number(item.price).toFixed(2)}</td>
+      <td style="white-space:nowrap;">${actionBtns}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("statusBar").innerHTML =
+    `<span>${items.length} item(s) displayed — ${lowCount} at or below low stock threshold</span>` +
+    (lowCount > 0 ? '<span style="color:var(--red);"> ■ Red rows = low stock</span>' : "");
+}
+
+/* ================================================================
+   LOW STOCK BANNER
+   ================================================================ */
+function renderLowStockBanner() {
+  const banner = document.getElementById("lowStockBanner");
+  const lowItems = allItems.filter(i => i.qty <= Math.max(i.minAlert ?? 5, LOW_STOCK_THRESHOLD));
+
+  if (lowItems.length === 0) { 
+    banner.style.display = "none"; 
+    return; 
+  }
+
+  const names = lowItems.slice(0, 5).map(i => `${esc(i.name)} (${i.qty} left)`).join(" • ");
+  const more = lowItems.length > 5 ? ` +${lowItems.length - 5} more` : "";
+  banner.innerHTML = `<b>⚠ ${lowItems.length} item(s) at or below ${LOW_STOCK_THRESHOLD} units</b> ${names} ${more}`;
+  banner.style.display = "block";
+}
+
+/* ================================================================
+   CHART
+   ================================================================ */
+async function renderChart() {
+  const canvas = document.getElementById("takenChart");
+  const ctx = canvas.getContext("2d");
+  canvas.width = canvas.offsetWidth || 900;
+  canvas.height = 180;
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push({ key: d.toISOString().slice(0,10), label: d.toLocaleDateString(undefined,{weekday:"short"}), total: 0 });
+  }
+
+  allTxns.forEach(t => {
+    const bucket = days.find(d => d.key === (t.date || "").slice(0,10));
+    if (bucket) bucket.total += (t.qtyTaken || 0);
+  });
+
+  const maxVal = Math.max(1, ...days.map(d => d.total));
+  const PL = 36, PB = 26, PT = 14;
+  const chartW = w - PL - 10, chartH = h - PB - PT;
+  const barGap = 14, barW = (chartW - barGap * (days.length - 1)) / days.length;
+
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.beginPath();
+  ctx.moveTo(PL, PT); ctx.lineTo(PL, h - PB); ctx.lineTo(w - 8, h - PB);
+  ctx.stroke();
+
+  ctx.font = "11px Segoe UI, Arial, sans-serif";
+
+  days.forEach((d, i) => {
+    const barH = (d.total / maxVal) * chartH;
+    const x = PL + i * (barW + barGap);
+    const y = h - PB - Math.max(barH, 2);
+
+    ctx.fillStyle = d.total > 0 ? "#c53030" : "#e2e8f0";
+    ctx.fillRect(x, y, barW, Math.max(barH, 2));
+
+    if (d.total > 0) {
+      ctx.fillStyle = "#2d3748";
+      ctx.textAlign = "center";
+      ctx.fillText(d.total, x + barW / 2, y - 4);
+    }
+
+    ctx.fillStyle = "#718096";
+    ctx.textAlign = "center";
+    ctx.fillText(d.label, x + barW / 2, h - PB + 16);
+  });
+
+  if (allTxns.length === 0) {
+    ctx.fillStyle = "#a0aec0"; 
+    ctx.textAlign = "center";
+    ctx.fillText("No stock-taken records yet. Use 'Take Stock' on any row.", w / 2, h / 2);
+  }
+}
+
+/* ================================================================
+   STOCK LOG
+   ================================================================ */
+function renderLog() {
+  const tbody = document.getElementById("logTableBody");
+  tbody.innerHTML = "";
+  if (allTxns.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#a0aec0;padding:20px;">No records yet.</td></tr>`;
+    return;
+  }
+  allTxns.forEach(t => {
+    const tr = document.createElement("tr");
+    const dtStr = t.date ? new Date(t.date).toLocaleString() : "—";
+    tr.innerHTML = `<td>${dtStr}</td><td>${esc(t.itemName)}</td><td>${esc(t.sku)}</td><td>${t.qtyTaken}</td><td>${esc(t.takenBy || "—")}</td><td>${esc(t.note || "—")}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ================================================================
+   TAKE STOCK
+   ================================================================ */
+function openTakeStock(id) {
+  const item = allItems.find(i => i.id === id);
+  if (!item) return;
+  takeStockItemId = id;
+  document.getElementById("takeStockLabel").textContent = `${item.name} (${item.sku}) — Current stock: ${item.qty}`;
+  document.getElementById("takeQty").value = 1;
+  document.getElementById("takeQty").max = item.qty;
+  document.getElementById("takeNote").value = "";
+  openModal("takeStockOverlay");
+}
+
+async function confirmTakeStock() {
+  const qty = parseInt(document.getElementById("takeQty").value, 10);
+  const note = document.getElementById("takeNote").value.trim();
+  const item = allItems.find(i => i.id === takeStockItemId);
+  if (!item) return;
+
+  if (isNaN(qty) || qty <= 0) { showToast("Enter a valid quantity."); return; }
+  if (qty > item.qty) { showToast(`Only ${item.qty} in stock.`); return; }
+
+  const newQty = item.qty - qty;
+  await db.collection("inventory").doc(takeStockItemId).update({ qty: newQty, lastUpdated: new Date().toISOString() });
+  await db.collection("transactions").add({
+    itemId: item.id, itemName: item.name, sku: item.sku,
+    qtyTaken: qty, note, takenBy: currentUser.username,
+    date: new Date().toISOString()
+  });
+
+  item.qty = newQty;
+  closeModal("takeStockOverlay");
+  await loadAllData();
+  renderTable(); renderLog(); renderLowStockBanner(); renderChart();
+  showToast(`${qty} unit(s) of "${item.name}" removed.`);
+}
+
+/* ================================================================
+   ADD / EDIT ITEM
+   ================================================================ */
+function openAddModal() {
+  editingItemId = null;
+  pendingImageData = null;
+  document.getElementById("editorTitle").textContent = "Add Inventory Item";
+  ["f_sku","f_name","f_brand","f_model","f_rack"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("f_year").value = new Date().getFullYear();
+  document.getElementById("f_qty").value = 0;
+  document.getElementById("f_minalert").value = 5;
+  document.getElementById("f_price").value = "";
+  document.getElementById("f_category").value = "Tyres & Wheels";
+  document.getElementById("f_image").value = "";
+  document.getElementById("imgPreview").src = "";
+  applyCategoryMask();
+  openModal("editorOverlay");
+}
+
+function openEditModal(id) {
+  const item = allItems.find(i => i.id === id);
+  if (!item) return;
+  editingItemId = id;
+  pendingImageData = item.imageData || null;
+
+  document.getElementById("editorTitle").textContent = "Edit Inventory Item";
+  document.getElementById("f_sku").value = item.sku || "";
+  document.getElementById("f_name").value = item.name || "";
+  document.getElementById("f_brand").value = item.brand || "";
+  document.getElementById("f_category").value = item.category || "Tyres & Wheels";
+  document.getElementById("f_model").value = item.model || "";
+  document.getElementById("f_year").value = item.year || new Date().getFullYear();
+  document.getElementById("f_qty").value = item.qty ?? 0;
+  document.getElementById("f_minalert").value = item.minAlert ?? 5;
+  document.getElementById("f_rack").value = item.rack || "";
+  document.getElementById("f_price").value = item.price ?? "";
+  document.getElementById("imgPreview").src = item.imageData || "";
+  document.getElementById("f_image").value = "";
+  applyCategoryMask();
+  openModal("editorOverlay");
+}
+
+function applyCategoryMask() {
+  const cat = document.getElementById("f_category").value;
+  const ctx = CAT_CTX[cat] || CAT_CTX["General Spares"];
+  document.getElementById("f_modelLabel").textContent = ctx.label;
+  document.getElementById("f_model").placeholder = ctx.ph;
+  document.getElementById("f_hint").textContent = ctx.hint;
+}
+
+function handleImageSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    pendingImageData = ev.target.result;
+    document.getElementById("imgPreview").src = pendingImageData;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function saveItem() {
+  const sku = document.getElementById("f_sku").value.trim();
+  const name = document.getElementById("f_name").value.trim();
+  const brand = document.getElementById("f_brand").value.trim();
+  const category = document.getElementById("f_category").value;
+  const model = document.getElementById("f_model").value.trim();
+  const year = parseInt(document.getElementById("f_year").value, 10);
+  const qty = parseInt(document.getElementById("f_qty").value, 10);
+  const minAlert = parseInt(document.getElementById("f_minalert").value, 10);
+  const rack = document.getElementById("f_rack").value.trim();
+  const price = parseFloat(document.getElementById("f_price").value);
+
+  if (!sku || !name || !brand || !rack || !model) { showToast("Please fill in all required fields."); return; }
+  if (isNaN(year) || isNaN(qty) || isNaN(minAlert) || isNaN(price)) { showToast("Enter valid numbers."); return; }
+
+  const skuClash = allItems.find(i => i.sku === sku && i.id !== editingItemId);
+  if (skuClash) { showToast("SKU already in use."); return; }
+
+  const record = { sku, name, brand, category, model, year, qty, minAlert, rack, price, imageData: pendingImageData, lastUpdated: new Date().toISOString() };
+
+  if (editingItemId) {
+    await db.collection("inventory").doc(editingItemId).update(record);
+  } else {
+    await db.collection("inventory").add(record);
+  }
+
+  closeModal("editorOverlay");
+  await loadAllData();
+  renderTable(); renderLowStockBanner(); renderChart();
+  showToast(editingItemId ? "Item updated." : "Item added.");
+}
+
+async function deleteItem(id) {
+  const item = allItems.find(i => i.id === id);
+  if (!item) return;
+  if (!confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
+  await db.collection("inventory").doc(id).delete();
+  await loadAllData();
+  renderTable(); renderLowStockBanner(); renderChart();
+  showToast("Item deleted.");
+}
+
+/* ================================================================
+   AUTOCOMPLETE
+   ================================================================ */
+function acSearch(val) {
+  const acList = document.getElementById("acList");
+  if (!val || val.length < 2) { hideAc(); return; }
+
+  const lower = val.toLowerCase();
+  const names = [...new Set(allItems.map(i => i.name).filter(n => n.toLowerCase().includes(lower)))].slice(0, 8);
+
+  if (names.length === 0) { hideAc(); return; }
+
+  acList.innerHTML = names.map(n => `<div class="acItem" onmousedown="pickAc('${n.replace(/'/g,"\\'")}')"> ${esc(n)}</div>`).join("");
+  acList.style.display = "block";
+}
+
+function pickAc(val) {
+  document.getElementById("f_name").value = val;
+  hideAc();
+}
+
+function hideAc() { document.getElementById("acList").style.display = "none"; }
+
+/* ================================================================
+   CSV EXPORT
+   ================================================================ */
+function exportCSV() {
+  const headers = ["SKU","Item Name","Brand","Category","Compatibility","Mfg Year","Qty","Min Alert","Rack","Price AUD","Last Updated"];
+  const rows = allItems.map(i => [
+    i.sku, i.name, i.brand, i.category, i.model,
+    i.year, i.qty, i.minAlert, i.rack,
+    Number(i.price).toFixed(2), i.lastUpdated || ""
+  ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(","));
+
+  const csv = [headers.join(","), ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `TRanz_Inventory_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("CSV downloaded.");
+}
+
+function exportLogCSV() {
+  const headers = ["Date","Item Name","SKU","Qty Taken","Taken By","Note"];
+  const rows = allTxns.map(t => [
+    t.date ? new Date(t.date).toLocaleString() : "", t.itemName, t.sku,
+    t.qtyTaken, t.takenBy || "", t.note || ""
+  ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(","));
+
+  const csv = [headers.join(","), ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `TRanz_StockLog_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("Log CSV downloaded.");
+}
+
+/* ================================================================
+   USERS MANAGEMENT
+   ================================================================ */
+function renderUsers() {
+  const grid = document.getElementById("userGrid");
+  grid.innerHTML = "";
+
+  allUsers.forEach(u => {
+    const card = document.createElement("div");
+    card.className = "userCard";
+    card.innerHTML = `
+      <h4>${esc(u.username)}</h4>
+      <p>Last login: ${u.lastLogin ? new Date(u.lastLogin).toLocaleString() : "Never"}</p>
+      <span class="roleBadge ${u.role === "Admin" ? "roleAdmin" : "roleViewer"}">${u.role}</span>
+      ${u.username !== currentUser.username
+        ? `<div style="margin-top:10px;display:flex;gap:6px;">
+             <button class="btnGhost" onclick="openEditUser('${u.id}')">Edit</button>
+             <button class="btnGhost" style="color:var(--red);" onclick="deleteUser('${u.id}')">Delete</button>
+           </div>`
+        : `<div style="font-size:11px;color:var(--gray);margin-top:8px;">(your account)</div>`}`;
+    grid.appendChild(card);
+  });
+}
+
+function openAddUser() {
+  editingUserId = null;
+  document.getElementById("addUserTitle").textContent = "Add New User";
+  document.getElementById("nu_username").value = "";
+  document.getElementById("nu_username").disabled = false;
+  document.getElementById("nu_password").value = "";
+  document.getElementById("nu_role").value = "Viewer";
+  document.getElementById("addUserErr").textContent = "";
+  openModal("addUserOverlay");
+}
+
+function openEditUser(id) {
+  const user = allUsers.find(u => u.id === id);
+  if (!user) return;
+  editingUserId = id;
+  document.getElementById("addUserTitle").textContent = "Edit User";
+  document.getElementById("nu_username").value = user.username;
+  document.getElementById("nu_username").disabled = true;
+  document.getElementById("nu_password").value = "";
+  document.getElementById("nu_role").value = user.role;
+  document.getElementById("addUserErr").textContent = "";
+  openModal("addUserOverlay");
+}
+
+async function saveUser() {
+  const username = document.getElementById("nu_username").value.trim();
+  const password = document.getElementById("nu_password").value;
+  const role = document.getElementById("nu_role").value;
+  const errEl = document.getElementById("addUserErr");
+  errEl.textContent = "";
+
+  if (!username) { errEl.textContent = "Username is required."; return; }
+
+  if (!editingUserId) {
+    if (!password || password.length < 4) { errEl.textContent = "Password must be at least 4 characters."; return; }
+    const exists = allUsers.find(u => u.username === username);
+    if (exists) { errEl.textContent = "Username already taken."; return; }
+
+    const salt = makeSalt();
+    const hash = await hashPassword(password, salt);
+    await db.collection("users").doc(username).set({
+      username, passwordHash: hash, salt, role,
+      createdAt: new Date().toISOString(), lastLogin: null
+    });
+    showToast(`User "${username}" created.`);
+  } else {
+    const updateData = { role };
+    if (password) {
+      if (password.length < 4) { errEl.textContent = "Password must be at least 4 characters."; return; }
+      const salt = makeSalt();
+      const hash = await hashPassword(password, salt);
+      updateData.passwordHash = hash;
+      updateData.salt = salt;
+    }
+    await db.collection("users").doc(editingUserId).update(updateData);
+    showToast(`User "${editingUserId}" updated.`);
+  }
+
+  closeModal("addUserOverlay");
+  await loadAllData();
+  renderUsers();
+}
+
+async function deleteUser(id) {
+  const user = allUsers.find(u => u.id === id);
+  if (!user) return;
+  if (!confirm(`Delete user "${user.username}"?`)) return;
+  await db.collection("users").doc(id).delete();
+  await loadAllData();
+  renderUsers();
+  showToast(`User "${user.username}" deleted.`);
+}
+
+/* ================================================================
+   SETTINGS TAB
+   ================================================================ */
+function renderSettingsEmails() {
+  const el = document.getElementById("alertEmailList");
+  el.innerHTML = REPORT_EMAILS.filter(e => e && e.includes("@"))
+    .map(e => `<span class="emailPill">${esc(e)}</span>`).join("") ||
+    '<span style="font-size:13px;color:var(--gray);">No valid emails configured.</span>';
+}
+
+/* ================================================================
+   TABS
+   ================================================================ */
+function switchTab(tabId, btn) {
+  document.querySelectorAll(".tabContent").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".navTab").forEach(b => b.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  btn.classList.add("active");
+  if (tabId === "tabUsers") renderUsers();
+  if (tabId === "tabLog") renderLog();
+}
+
+/* ================================================================
+   KEYBOARD SHORTCUTS
+   ================================================================ */
+document.getElementById("loginPass").addEventListener("keydown", e => {
+  if (e.key === "Enter") attemptLogin();
+});
+
+/* ================================================================
+   BOOTSTRAP
+   ================================================================ */
+(async function init() {
+  try {
+    await seedAdminIfMissing();
+  } catch (e) {
+    console.warn("Seed skipped:", e.message);
+  }
+
+  const saved = sessionStorage.getItem("tranz_session");
+  if (saved) {
+    try {
+      currentUser = JSON.parse(saved);
+      await launchApp();
+      return;
+    } catch (_) {
+      sessionStorage.removeItem("tranz_session");
+    }
+  }
+
+  showPanel("panelLogin");
+})();
+</script>
+</body>
+</html>
